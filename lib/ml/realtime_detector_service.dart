@@ -17,7 +17,7 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 
 enum _Codes { init, busy, ready, detect, result }
 
-/// A command sent between [Detector] and [_DetectorServer].
+/// A command sent between [RealtimeDetector] and [_DetectorServer].
 class _Command {
   const _Command(this.code, {this.args});
 
@@ -30,10 +30,10 @@ class _Command {
 /// All the heavy operations like pre-processing, detection, ets,
 /// are executed in a background isolate.
 /// This class just sends and receives messages to the isolate.
-class Detector {
+class RealtimeDetector {
   static const String _modelPath = 'assets/yolo11n_int8.tflite';
 
-  Detector._(this._isolate, this._interpreter, this._labels);
+  RealtimeDetector._(this._isolate, this._interpreter, this._labels);
 
   final Isolate _isolate;
   late final Interpreter _interpreter;
@@ -50,7 +50,7 @@ class Detector {
       StreamController<Map<String, dynamic>>();
 
   /// Open the database at [path] and launch the server on a background isolate..
-  static Future<Detector> start() async {
+  static Future<RealtimeDetector> start() async {
     final ReceivePort receivePort = ReceivePort();
     // sendPort - To be used by service Isolate to send message to our ReceiverPort
     final Isolate isolate = await Isolate.spawn(
@@ -58,7 +58,7 @@ class Detector {
       receivePort.sendPort,
     );
 
-    final Detector result = Detector._(
+    final RealtimeDetector result = RealtimeDetector._(
       isolate,
       await _loadModel(),
       await _loadLabels(),
@@ -72,9 +72,14 @@ class Detector {
   static Future<Interpreter> _loadModel() async {
     final interpreterOptions = InterpreterOptions();
 
-    // Use XNNPACK Delegate
     if (Platform.isAndroid) {
-      interpreterOptions.addDelegate(XNNPackDelegate());
+      try {
+        interpreterOptions.addDelegate(GpuDelegateV2());
+      } catch (e) {
+        interpreterOptions.addDelegate(XNNPackDelegate());
+      }
+    } else if (Platform.isIOS) {
+      interpreterOptions.addDelegate(CoreMlDelegate());
     }
 
     return Interpreter.fromAsset(
@@ -132,7 +137,7 @@ class Detector {
   }
 }
 
-/// The portion of the [Detector] that runs on the background isolate.
+/// The portion of the [RealtimeDetector] that runs on the background isolate.
 ///
 /// This is where we use the new feature Background Isolate Channels, which
 /// allows us to use plugins from background isolates.

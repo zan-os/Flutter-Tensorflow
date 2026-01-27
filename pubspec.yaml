@@ -30,4 +30,7 @@ flutter:
     - assets/yolo11n_int8.tflite
     - assets/yolo11n_float16.tflite
     - assets/yolo11n_float16_320.tflite
+    - assets/tower_detection_integer_quant.tflite
+    - assets/tower_detection_19mb_int8.tflite
+    - assets/tower_detection_int8.tflite
     - assets/metadata.yaml

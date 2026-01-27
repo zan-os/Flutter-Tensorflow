@@ -23,7 +23,7 @@ class _RealtimeAnalyzeScreenState extends State<RealtimeAnalyzeScreen>
   CameraController? _cameraController;
   CameraController get _controller => _cameraController!;
 
-  Detector? _detector;
+  RealtimeDetector? _detector;
   StreamSubscription? _subscription;
 
   List<Recognition>? results;
@@ -75,13 +75,16 @@ class _RealtimeAnalyzeScreenState extends State<RealtimeAnalyzeScreen>
     // initialize preview and CameraImage stream
     _initializeCamera();
     // Spawn a new isolate
-    Detector.start().then((instance) {
+    RealtimeDetector.start().then((instance) {
       setState(() {
         _detector = instance;
         _subscription = instance.resultsStream.stream.listen((values) {
+          log(
+            "debug ==> ${values['originalWidth']} x ${values['originalHeight']}",
+          );
           setState(() {
             results = values['recognitions'];
-            stats = values['stats'];
+            // stats = values['stats'];
 
             originalImageWidth = values['originalWidth'] as int;
             originalImageHeight = values['originalHeight'] as int;
@@ -97,11 +100,7 @@ class _RealtimeAnalyzeScreenState extends State<RealtimeAnalyzeScreen>
     cameras = await availableCameras();
     // cameras[0] for back-camera
     _cameraController =
-        CameraController(
-            cameras[0],
-            ResolutionPreset.medium,
-            enableAudio: false,
-          )
+        CameraController(cameras[0], ResolutionPreset.low, enableAudio: false)
           ..initialize().then((_) async {
             await _controller.startImageStream(onLatestImageAvailable);
             setState(() {});
@@ -179,30 +178,34 @@ class _RealtimeAnalyzeScreenState extends State<RealtimeAnalyzeScreen>
 
     var aspect = 1 / _controller.value.aspectRatio;
 
-    return Stack(
-      children: [
-        AspectRatio(aspectRatio: aspect, child: CameraPreview(_controller)),
-        // Stats
-        _statsWidget(),
-        // Bounding boxes
-        if (results != null && originalImageWidth != null)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              return CustomPaint(
-                size: Size(constraints.maxWidth, constraints.maxHeight),
-                painter: DetectionPainter(
-                  recognitions: results!,
-                  originalWidth: originalImageWidth!.toDouble(),
-                  originalHeight: originalImageHeight!.toDouble(),
-                  renderWidth: renderWidth,
-                  renderHeight: renderHeight,
-                  offsetX: offsetX,
-                  offsetY: offsetY,
-                ),
-              );
-            },
-          ),
-      ],
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            AspectRatio(aspectRatio: aspect, child: CameraPreview(_controller)),
+            // Stats
+            _statsWidget(),
+            // Bounding boxes
+            if (results != null && originalImageWidth != null)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return CustomPaint(
+                    size: Size(constraints.maxWidth, constraints.maxHeight),
+                    painter: DetectionPainter(
+                      recognitions: results!,
+                      originalWidth: originalImageWidth!.toDouble(),
+                      originalHeight: originalImageHeight!.toDouble(),
+                      renderWidth: renderWidth,
+                      renderHeight: renderHeight,
+                      offsetX: offsetX,
+                      offsetY: offsetY,
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
